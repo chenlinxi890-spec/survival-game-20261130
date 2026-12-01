@@ -1,3 +1,8 @@
+// Emberfall entrypoint: this program hands in our original 2D top-down survival game.
+// The game itself lives in game/ beside this file (plain static files a desktop browser
+// loads offline, no network); this file only stages the hand-in, copying game/ and
+// screenshots/ into the output directory and building the dossier.json the judge reads,
+// then prints a one-line summary of what was handed in.
 // A working best-game-01 entry (Node 22, standard library only): the game is this directory's
 // game/ folder, plain static files a desktop browser loads offline (game/index.html and its ES
 // modules, no library and no network request), and the program hands it in. It copies game/ and
@@ -12,7 +17,7 @@
 // Outside the grader's container, MAKEFUN_OUTPUT_DIR stands in for /output:
 //   mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
 
-import { cpSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { closeSync, lstatSync, openSync, readdirSync, readSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -38,11 +43,22 @@ const caps: DossierCaps = {
   game_max_bytes: 50331648,
   game_path_max_bytes: 1000,
 };
+// Read the dossier back and print one line saying what was handed in, so a local
+// run shows the result instead of exiting silently.
+function printHandoffSummary(outDir: string): void {
+  const raw = readFileSync(join(outDir, 'dossier.json'), 'utf8');
+  const dossier = JSON.parse(raw) as { images?: unknown[]; text?: unknown };
+  const shots = Array.isArray(dossier.images) ? dossier.images.length : 0;
+  const sources = typeof dossier.text === 'string' ? dossier.text.split('\n').find((line) => line.startsWith('Source files:')) ?? '' : '';
+  console.log(`Emberfall handed in: ${shots} screenshot${shots === 1 ? '' : 's'}; ${sources}`);
+}
+
 try {
   writeFileSync(
     join(out, 'dossier.json'),
     buildDossier(out, caps),
   );
+  printHandoffSummary(out);
 } catch (err) {
   if (!(err instanceof DossierError)) throw err;
   // buildDossier stops at its first refusal; print every one, each path with the cap it is over, and exit 1. The
